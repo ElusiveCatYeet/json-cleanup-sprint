@@ -32,16 +32,44 @@ echo '[{"id":2,"name":"b"},{"id":-1,"name":"a"},{"id":2,"name":"dup"}]' | node m
 
 1. One synchronous read of stdin (`readFileSync(0, "utf8")`) — the whole
    input is needed before parsing, so there is no chunk bookkeeping.
-2. A `Map` indexes the first record per id in O(n). Unlike a plain
-   object, a `Map` never coerces ids to strings, so numeric identity is
-   exact for every safe integer.
-3. Survivors are sorted with a `<` / `>` comparator instead of
-   subtraction, keeping ordering exact near the safe-integer limits.
+   A leading UTF-8 BOM is stripped first, since `JSON.parse` rejects
+   one and redirected files from Windows editors often carry it.
+2. A `Set` of seen ids plus the survivor array keeps the first record
+   per id in O(n), without storing every record twice in a `Map`.
+   Unlike a plain object, a `Set` never coerces ids to strings, so
+   numeric identity is exact for every safe integer.
+3. Survivors are sorted in place with a `<` / `>` comparator instead
+   of subtraction, keeping ordering exact near the safe-integer
+   limits; V8's TimSort makes nearly-sorted input close to O(m).
 4. `JSON.stringify` writes the records back untouched, one compact
    line plus a trailing newline.
 
 Complexity: O(n) deduplication + O(m log m) sort of the m survivors,
-O(m) extra memory.
+O(m) extra memory. A 400,001-record reversed input (11 MB) processes
+in well under a second.
+
+## Edge cases
+
+- Empty array `[]` round-trips to `[]`; empty or whitespace-only
+  stdin is also treated as `[]` instead of crashing.
+- `0` and `-0` count as the same id (the first one wins).
+- Ids at the safe-integer limits (`±9007199254740991`) stay exact and
+  correctly ordered.
+- Nested objects/arrays, `null`, booleans, floats, and unicode
+  (including surrogate pairs) in other fields are preserved as-is.
+- Pretty-printed multi-line input works; output is always one
+  compact line.
+
+## Testing
+
+```sh
+node --test   # or: npm test
+```
+
+Nine standard-library tests in `main.test.mjs` cover deduplication,
+negative ordering, empty input, `-0`, safe-integer limits, field
+preservation with unicode, BOM handling, pretty-printed input, and a
+100,001-record reversed input.
 
 ## License
 

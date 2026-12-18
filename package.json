@@ -1,1 +1,1 @@
-{"description":"Keeps the first record per id, sorts by ascending numeric id, preserves every field. Node.js 22, standard library only.","license":"MIT","name":"json-cleanup-sprint","private":true,"type":"module"}
+{"description":"Keeps the first record per id, sorts by ascending numeric id, preserves every field. Node.js 22, standard library only.","license":"MIT","name":"json-cleanup-sprint","private":true,"scripts":{"test":"node --test"},"type":"module"}
